@@ -25,8 +25,8 @@ jobs:
         with: { python-version: '3.12' }
       - name: Встановлення HolosTTS (CPU)
         run: |
-          pip install --index-url https://download.pytorch.org/whl/cpu torch
-          pip install holos-tts edge-tts mutagen imageio-ffmpeg soundfile numpy
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch torchaudio holos-tts edge-tts mutagen imageio-ffmpeg soundfile numpy
+          python -c "import torch, torchaudio; print('::notice::torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
           pip install git+https://github.com/patriotyk/ukrainian-word-stress.git git+https://github.com/patriotyk/ipa-uk.git
       - name: Озвучка тестового тексту всіма голосами
         env:
