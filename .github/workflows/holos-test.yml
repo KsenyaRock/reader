@@ -1,0 +1,42 @@
+name: holos-test
+# Тест голосів HolosTTS (26.11.2026): усі голоси моделі + Edge Polina як еталон -> книга «Тест голосів HolosTTS»
+# у «Готові в хмарі» читалки й повідомлення в Telegram. Запускається пушем у dev зі змінами в tool/holostest або в цьому файлі.
+# Тимчасове: після вибору голосу прибрати (tool/holostest, цей файл).
+on:
+  push:
+    branches: [dev]
+    paths: ['tool/holostest/**', '.github/workflows/holos-test.yml']
+  workflow_dispatch:
+    inputs:
+      voices:
+        description: 'Лише ці голоси через кому (порожньо = усі)'
+        required: false
+        default: ''
+concurrency:
+  group: holos-test
+  cancel-in-progress: true
+jobs:
+  holos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Встановлення HolosTTS (CPU)
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install holos-tts edge-tts mutagen imageio-ffmpeg soundfile numpy
+          pip install git+https://github.com/patriotyk/ukrainian-word-stress.git git+https://github.com/patriotyk/ipa-uk.git
+      - name: Озвучка тестового тексту всіма голосами
+        env:
+          HOLOS_VOICES: ${{ inputs.voices }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SECRET }}
+          R2_PUBLIC_BASE: ${{ secrets.R2_PUBLIC_BASE }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          READER_UPLOAD_KEY: ${{ secrets.READER_UPLOAD_KEY }}
+        run: python3 tool/holostest/holos_test.py
