@@ -39,7 +39,7 @@ def ffmpeg():
 
 def to_mp3(src, dst):
     """Той самий формат, що в книгах читалки: 24 кГц, 48 кбіт/с, моно (чесне порівняння)."""
-    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", "24000", "-b:a", "48k", str(dst)], check=True)
+    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", "24000", "-b:a", "48k", "-write_xing", "0", "-id3v2_version", "0", str(dst)], check=True)
 
 
 def sentences(par):
@@ -132,7 +132,8 @@ def build(results, zip_path):
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as z:
         for n, (src, title) in enumerate(results, 1):
             fname = f"{n:03d}.mp3"
-            z.write(src, fname)
+            from audiobook_tool import strip_mp3_tags   # як у справжній озвучці: без ID3 і Xing, інакше Safari збивається на розділах
+            z.writestr(fname, strip_mp3_tags(Path(src).read_bytes()))
             chapters.append({"file": fname, "title": title, "duration": round(mp3_dur(src), 1)})
         man = {"id": hashlib.sha1(("holos" + stamp).encode()).hexdigest()[:10], "title": f"Тест голосів HolosTTS ({stamp})",
                "author": "Тест", "created": time.strftime("%Y-%m-%d"), "chapters": chapters}
