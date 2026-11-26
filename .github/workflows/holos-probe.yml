@@ -1,0 +1,16 @@
+name: holos-probe
+# Тимчасово (26.11.2026): розвідка наголосів для тесту HolosTTS, результат в анотаціях.
+on:
+  push:
+    branches: [dev]
+    paths: ['tool/holostest/probe.py', '.github/workflows/holos-probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install huggingface_hub git+https://github.com/patriotyk/ukrainian-word-stress.git
+      - run: python3 tool/holostest/probe.py
