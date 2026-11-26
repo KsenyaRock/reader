@@ -25,12 +25,12 @@ jobs:
         with: { python-version: '3.12' }
       - name: Встановлення HolosTTS (CPU)
         run: |
-          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch torchaudio holos-tts edge-tts mutagen imageio-ffmpeg soundfile numpy
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch torchaudio holos-tts transformers huggingface_hub edge-tts mutagen imageio-ffmpeg soundfile numpy
           python -c "import torch, torchaudio; print('::notice::torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
           pip install git+https://github.com/patriotyk/ukrainian-word-stress.git git+https://github.com/patriotyk/ipa-uk.git
       - name: Озвучка тестового тексту всіма голосами
         env:
-          HOLOS_VOICES: ${{ inputs.voices }}
+          HOLOS_VOICES: ${{ inputs.voices || '43,67,26,78' }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_KEY_ID: ${{ secrets.R2_KEY_ID }}

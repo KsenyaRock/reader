@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
-from text import TEXT  # noqa: E402
+from text import TEXT, TEXT_MANUAL  # noqa: E402
 
 SR = 24000
 OUT = Path(os.environ.get("VT_OUT", tempfile.mkdtemp(prefix="holos_")))
@@ -83,40 +83,46 @@ def holos(results):
     torch.set_num_threads(os.cpu_count() or 4)
     t0 = time.time()
     model = HolosTTS("patriotyk/HolosTTS", device="cpu")
-    stressify = Stressifier()
     note("notice", f"HolosTTS завантажено за {time.time() - t0:.0f} с")
-    phon = [[ipa(stressify(s)) for s in sentences(p)] for p in TEXT]
+    import stress
+    want = [v.strip() for v in os.environ.get("HOLOS_VARIANTS", "base,cross,manual").split(",") if v.strip()]
+    texts = stress.variants(TEXT, TEXT_MANUAL, note, want)
+    label = {"base": "як зараз", "cross": "наголоси crossencoder", "manual": "ідеальні наголоси"}
     voices = list(model.list_voices())
     only = [v.strip() for v in os.environ.get("HOLOS_VOICES", "").split(",") if v.strip()]
     if only:
-        voices = [v for v in voices if str(v) in only]
-    note("notice", f"Голосів HolosTTS: {len(voices)}: {', '.join(map(str, voices))}")
-    for i, v in enumerate(voices, 1):
-        try:
-            t1 = time.time()
-            chunks = []
-            for pi, par in enumerate(phon):
-                if pi:
-                    chunks.append(("pause", True))
-                for si, ph in enumerate(par):
-                    if si:
-                        chunks.append(("pause", False))
-                    with torch.inference_mode():
-                        a = model.generate(ph, voice=v, speed=1.0)
-                    a = a.squeeze().cpu().numpy() if hasattr(a, "cpu") else a
-                    chunks.append(("audio", a))
-            wav = OUT / f"{i:03d}.wav"
-            write_wav(wav, chunks)
-            with wave.open(str(wav)) as w:
-                dur = w.getnframes() / SR
-            spent = time.time() - t1
-            dst = OUT / f"{i:03d}_holos.mp3"
-            to_mp3(wav, dst)
-            wav.unlink()
-            results.append((dst, f"Holos · {v}"))
-            note("notice", f"OK {v}: звук {dur:.0f} с, синтез {spent:.0f} с (у {dur / max(spent, 0.1):.1f} раза швидше за реальний час)")
-        except Exception as e:  # noqa: BLE001
-            note("warning", f"FAIL {v}: {type(e).__name__}: {str(e)[:200]}")
+        voices = [v for v in voices if str(v) in only or str(v).split("_")[-1] in only]
+    note("notice", f"Голоси: {', '.join(map(str, voices))}; варіанти: {', '.join(texts)}")
+    n = 0
+    for v in voices:
+        for var in [w for w in want if w in texts]:
+            n += 1
+            try:
+                t1 = time.time()
+                chunks = []
+                for pi, par in enumerate(texts[var]):
+                    if pi:
+                        chunks.append(("pause", True))
+                    for si, sent in enumerate(sentences(par)):
+                        if si:
+                            chunks.append(("pause", False))
+                        with torch.inference_mode():
+                            a = model.generate(ipa(sent), voice=v, speed=1.0)
+                        a = a.squeeze().cpu().numpy() if hasattr(a, "cpu") else a
+                        chunks.append(("audio", a))
+                wav = OUT / f"{n:03d}.wav"
+                write_wav(wav, chunks)
+                with wave.open(str(wav)) as w:
+                    dur = w.getnframes() / SR
+                spent = time.time() - t1
+                dst = OUT / f"{n:03d}_holos.mp3"
+                to_mp3(wav, dst)
+                wav.unlink()
+                short = str(v).split("_")[-1]
+                results.append((dst, f"Holos {short} · {label[var]}"))
+                note("notice", f"OK {v} {var}: звук {dur:.0f} с, синтез {spent:.0f} с")
+            except Exception as e:  # noqa: BLE001
+                note("warning", f"FAIL {v} {var}: {type(e).__name__}: {str(e)[:200]}")
 
 
 def mp3_dur(path):
@@ -135,7 +141,7 @@ def build(results, zip_path):
             from audiobook_tool import strip_mp3_tags   # як у справжній озвучці: без ID3 і Xing, інакше Safari збивається на розділах
             z.writestr(fname, strip_mp3_tags(Path(src).read_bytes()))
             chapters.append({"file": fname, "title": title, "duration": round(mp3_dur(src), 1)})
-        man = {"id": hashlib.sha1(("holos" + stamp).encode()).hexdigest()[:10], "title": f"Тест голосів HolosTTS ({stamp})",
+        man = {"id": hashlib.sha1(("holos" + stamp).encode()).hexdigest()[:10], "title": f"Тест наголосів HolosTTS ({stamp})",
                "author": "Тест", "created": time.strftime("%Y-%m-%d"), "chapters": chapters}
         z.writestr("manifest.json", json.dumps(man, ensure_ascii=False, indent=1))
     return man
