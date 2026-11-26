@@ -143,7 +143,17 @@ def build(results, zip_path):
 def main():
     results = []
     edge_reference(results)
-    holos(results)
+    try:
+        holos(results)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        tb = traceback.format_exc().strip().splitlines()
+        note("error", f"HolosTTS: {type(e).__name__}: {str(e)[:300]} | " + " / ".join(x.strip() for x in tb[-6:])[:900])
+        try:
+            import holos, pkgutil
+            note("notice", "holos: " + str(getattr(holos, "__file__", "")) + " modules: " + ",".join(m.name for m in pkgutil.walk_packages(holos.__path__, "holos."))[:600])
+        except Exception as e2:  # noqa: BLE001
+            note("notice", f"holos не імпортується: {e2}")
     zip_path = OUT / "holos-test.audiobook.zip"
     man = build(results, zip_path)
     note("notice", f"Книга: {len(man['chapters'])} розділів")
