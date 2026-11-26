@@ -30,7 +30,7 @@ jobs:
           pip install git+https://github.com/patriotyk/ukrainian-word-stress.git git+https://github.com/patriotyk/ipa-uk.git
       - name: Озвучка тестового тексту всіма голосами
         env:
-          HOLOS_VOICES: ${{ inputs.voices || '43,67,26,78' }}
+          HOLOS_VOICES: ${{ inputs.voices || '16' }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
