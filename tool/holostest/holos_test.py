@@ -150,10 +150,14 @@ def main():
         tb = traceback.format_exc().strip().splitlines()
         note("error", f"HolosTTS: {type(e).__name__}: {str(e)[:300]} | " + " / ".join(x.strip() for x in tb[-6:])[:900])
         try:
-            import holos, pkgutil
-            note("notice", "holos: " + str(getattr(holos, "__file__", "")) + " modules: " + ",".join(m.name for m in pkgutil.walk_packages(holos.__path__, "holos."))[:600])
+            import importlib
+            import pkgutil
+            hp = importlib.import_module("holos")
+            note("notice", "holos modules: " + ",".join(m.name for m in pkgutil.walk_packages(hp.__path__, "holos."))[:600])
         except Exception as e2:  # noqa: BLE001
             note("notice", f"holos не імпортується: {e2}")
+    if not any(t.startswith("Holos") for _, t in results):
+        raise SystemExit("Жоден голос HolosTTS не озвучився, книгу не публікую")
     zip_path = OUT / "holos-test.audiobook.zip"
     man = build(results, zip_path)
     note("notice", f"Книга: {len(man['chapters'])} розділів")
