@@ -3,12 +3,12 @@
 Усі секрети беруться зі змінних середовища (GitHub Secrets), у репозиторії їх немає.
 Змінні: EPUB_URL, GENDER (female/male/apple), JOBS, R2_ENDPOINT, R2_BUCKET, R2_KEY_ID, R2_SECRET, R2_PUBLIC_BASE,
         SUPABASE_URL, SUPABASE_ANON_KEY, READER_UPLOAD_KEY (останні три необов'язкові), JOB_ID (задача з читалки, необов'язково).
-Якщо EPUB лежить у нашому сховищі (R2_PUBLIC_BASE/in/...), після роботи його видаляють.
+Якщо EPUB лежить у нашому сховищі (R2_PUBLIC_BASE/in/...), після вдалої озвучки його видаляють; після збою лишають (R2 сам видалить in/ через добу).
 Голос Apple (GENDER=apple) іде в два етапи (STAGE): apple-synth на macOS (запис у теку APPLE_DIR) і apple-pack на Linux
 (збірка книги з APPLE_DIR); вхідний EPUB видаляється лише після другого етапу або при помилці.
 Або на кількох серверах: apple-shard (SHARD із SHARDS; по фрагменту say -> mp3 -> tmp/.../seg/ у сховищі; закінчивши свою
 частку, сервер забирає ще не взяті фрагменти повільніших, позначки own/ і steal/), потім apple-join на Linux (збірка
-книги, публікація, прибирання tmp/); apple-cleanup прибирає tmp/ і вхідний EPUB після збою.
+книги, публікація, прибирання tmp/); apple-cleanup прибирає tmp/ після збою (вхідний EPUB лишається для перезапуску).
 Голоси Edge так само можна розподілити: edge-shard (SHARD із SHARDS), edge-join, edge-cleanup."""
 import hashlib
 import hmac
@@ -505,13 +505,13 @@ def main():
     nc = notify_from_env()
     if stage not in ("apple-pack", "apple-join", "edge-join"):
         job_update(nc, job, "running")
-    keep_input = stage in ("apple-synth", "apple-shard", "edge-shard")   # EPUB ще потрібен наступному етапу
+    keep_input = stage in ("apple-synth", "apple-shard", "edge-shard", "apple-cleanup", "edge-cleanup")   # EPUB ще потрібен наступному етапу; після збою (cleanup) лишається для перезапуску
     try:
         run(url, gender, jobs, cfg, nc, job, stage)
     except BaseException as e:  # noqa: BLE001  (SystemExit теж: текст причини показуємо в читалці)
         msg = str(e) if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
         job_update(nc, job, "failed", msg[:300])
-        keep_input = stage == "apple-shard"   # EPUB потрібен кроку прибирання (він його й видалить)
+        keep_input = True   # після збою EPUB лишається: книгу можна перезапустити без повторного завантаження (правило R2 видалить in/ через добу)
         if os.environ.get("GITHUB_ACTIONS") == "true":   # журнал публічний: причина (з назвою або уривком) лише в читалці
             print(f"Озвучка перервалась ({type(e).__name__}{safe_reason(msg)}); подробиці в читалці")
             raise SystemExit(1) from None

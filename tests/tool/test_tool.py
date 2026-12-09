@@ -889,7 +889,7 @@ class CloudJob(unittest.TestCase):
         self.assertTrue(all(r["p_job"] == 42 for r in self.got["rpc"] if "p_job" in r))
         self.assertEqual(self.got["delete"], ["/b/in/tok/book.epub"])
 
-    def test_failure_is_reported_and_input_deleted(self):
+    def test_failure_is_reported_and_input_kept_for_retry(self):
         import unittest.mock as mock
         os.environ.update(JOB_ID="7", EPUB_URL="https://files.example/b/in/tok/book.epub")
         self.addCleanup(lambda: [os.environ.pop(k, None) for k in ("JOB_ID",)])
@@ -900,7 +900,7 @@ class CloudJob(unittest.TestCase):
         last = self.got["rpc"][-1]
         self.assertEqual((last["p_status"], last["p_job"]), ("failed", 7))
         self.assertIn("150", last["p_err"])
-        self.assertEqual(self.got["delete"], ["/b/in/tok/book.epub"])
+        self.assertEqual(self.got["delete"], [], "після збою EPUB лишається для перезапуску")
 
     def test_foreign_epub_url_is_not_deleted(self):
         self._run(JOB_ID="1", EPUB_URL="https://elsewhere.example/in/book.epub")
@@ -1092,7 +1092,7 @@ class CloudJob(unittest.TestCase):
         self.assertEqual(len(self.got["delete"]), 3)
         self.assertEqual(self.got["rpc"], [])
 
-    def test_apple_synth_failure_marks_failed_and_deletes_input(self):
+    def test_apple_synth_failure_marks_failed_and_keeps_input(self):
         import shutil, unittest.mock as mock
         import apple_voice
         os.environ.update({"GENDER": "apple", "STAGE": "apple-synth", "APPLE_DIR": os.path.join(self.dir, "p"), "JOB_ID": "8",
@@ -1106,7 +1106,7 @@ class CloudJob(unittest.TestCase):
                 self.cj.main()
         self.assertEqual(self.got["rpc"][-1]["p_status"], "failed")
         self.assertIn("Lesya", self.got["rpc"][-1]["p_err"])
-        self.assertEqual(len(self.got["delete"]), 1)
+        self.assertEqual(self.got["delete"], [], "після збою EPUB лишається для перезапуску")
 
     def test_public_log_hides_title_and_snippet_but_reader_gets_reason(self):
         import shutil, unittest.mock as mock
