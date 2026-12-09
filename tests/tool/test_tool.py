@@ -372,6 +372,34 @@ class Convert(unittest.TestCase):
             asyncio.run(T.synth_chunk(text, "uk-UA-PolinaNeural", os.path.join(self.dir, "y.mp3"), "+0%", asyncio.Semaphore(1)))
         self.assertIn("Він прийшов додому", str(cm.exception))
 
+    def test_bad_sentence_is_skipped_not_whole_book(self):
+        # 09.12.2026: один фрагмент «The Right Thing To Do» не озвучувався, і падала вся книга
+        os.environ["STUB_NOAUDIO"] = "thank you very much"
+        self.addCleanup(lambda: os.environ.pop("STUB_NOAUDIO", None))
+        z = zipfile.ZipFile(self.run_convert())
+        man = json.loads(z.read("manifest.json"))
+        self.assertEqual(len(man["chapters"]), 2)
+        why = " ".join(x["why"] for x in man.get("skipped", []) if isinstance(x, dict))
+        self.assertIn("thank you very much", why, "пропущене речення видно в читалці")
+        self.assertNotIn("Це початок нашої історії", why, "решта фрагмента озвучена")
+
+    def test_service_down_still_fails_fast(self):
+        os.environ["STUB_FAIL"] = "1"
+        os.environ["STUB_LOG"] = self.log
+        self.addCleanup(lambda: os.environ.pop("STUB_LOG", None))
+        with self.assertRaises(RuntimeError):
+            self.run_convert()
+
+    def test_timeout_reason_is_not_empty(self):
+        self.assertIn("не відповів", T.err_text(asyncio.TimeoutError()))
+        self.assertEqual(T.err_text(RuntimeError("x")), "RuntimeError: x")
+
+    def test_split_small_keeps_all_text(self):
+        t = "“When you’re being an absolute asshole !” She shoved his shoulder. " * 9 + "a" * 700
+        pieces = T.split_small(t)
+        self.assertTrue(all(len(x) <= T.RESCUE_CHARS + 1 for x in pieces))
+        self.assertEqual("".join(pieces).replace(" ", ""), t.replace(" ", ""))
+
     def test_total_failure_leaves_no_zip(self):
         os.environ["STUB_FAIL"] = "1"
         with self.assertRaises(RuntimeError):

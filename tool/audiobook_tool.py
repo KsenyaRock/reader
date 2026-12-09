@@ -510,11 +510,18 @@ async def replace_with_retry(src, dst, tries=15, delay=0.5):
 SILENT_MP3 = (b"\xff\xf3\x64\xc0" + b"\x00" * 140) * 20
 
 
-async def synth_chunk(text, voice, path, rate, sem):
+def err_text(e):
+    """Текст помилки для людини: тайм-аут не має власного тексту, тому пишемо, що сталося."""
+    if isinstance(e, (asyncio.TimeoutError, TimeoutError)):
+        return f"сервіс озвучки не відповів за {SYNTH_TIMEOUT} с"
+    return f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+
+
+async def synth_chunk(text, voice, path, rate, sem, tries=6):
     import edge_tts
     last = None
     async with sem:
-        for attempt in range(1, 7):
+        for attempt in range(1, tries + 1):
             STATS["active"] += 1
             try:
                 tmp = Path(f"{path}.{attempt}.part")   # окремий файл на кожну спробу: недороблена спроба не блокує наступну
@@ -530,7 +537,7 @@ async def synth_chunk(text, voice, path, rate, sem):
             except Exception as e:  # мережа, ліміти сервісу
                 last = e
                 STATS["retries"] += 1
-                log_event(f"повтор {attempt}/6 для {Path(path).name}: {type(e).__name__} {e}")
+                log_event(f"повтор {attempt}/{tries} для {Path(path).name}: {type(e).__name__} {e}")
                 await asyncio.sleep(RETRY_DELAY * attempt * (1 + random.random()))
             finally:
                 STATS["active"] -= 1
@@ -542,8 +549,73 @@ async def synth_chunk(text, voice, path, rate, sem):
         log_event(f"ПРОПУЩЕНО {Path(path).name}: «{text[:40]}» (немає звуку)")
         return
     snippet = text[:60].replace("\n", " ")
-    log_event(f"ПОМИЛКА {Path(path).name}: {last}; текст: «{snippet}»")
-    raise RuntimeError(f"не вдалося озвучити фрагмент «{snippet}»: {last}")
+    log_event(f"ПОМИЛКА {Path(path).name}: {err_text(last)}; текст: «{snippet}»")
+    raise RuntimeError(f"не вдалося озвучити фрагмент «{snippet}»: {err_text(last)}")
+
+
+RESCUE_CHARS = 300   # фрагмент, що не озвучився, ріжемо по реченнях; довше речення ріжемо до стількох символів
+RESCUE_JOIN = 60     # короткі сусідні речення зливаємо в шматок до стількох символів (менше запитів)
+RESCUE_TRIES = 3     # спроб на кожен шматок (менше, ніж на звичайний фрагмент: ми вже чекали)
+MAX_SKIPPED = 10     # якщо пропущених шматків більше, вважаємо, що зламався сервіс, і зупиняємо книгу
+SKIPPED_TEXT = []    # [(назва частини, початок тексту)] шматки, замість яких тиша (потрапляють у manifest «skipped»)
+
+
+def split_small(text, limit=RESCUE_CHARS, join=RESCUE_JOIN):
+    """Ділить текст на шматки: по реченнях (короткі зливає до join символів), задовгі речення по комах і пробілах до limit."""
+    sents = [x for x in re.split(r"(?<=[.!?…\"”»’)])\s+|\n+", text) if x and x.strip()]
+    pieces = []
+    for snt in sents:
+        while len(snt) > limit:
+            cut = max(snt.rfind(", ", 0, limit), snt.rfind(" ", 0, limit))
+            if cut <= 0:
+                cut = limit
+            pieces.append(snt[:cut + 1])
+            snt = snt[cut + 1:]
+        pieces.append(snt)
+    out, buf = [], ""
+    for x in (y.strip() for y in pieces):
+        if not x:
+            continue
+        if buf and len(buf) + 1 + len(x) > join:
+            out.append(buf)
+            buf = x
+        else:
+            buf = f"{buf} {x}" if buf else x
+    if buf:
+        out.append(buf)
+    return out
+
+
+async def rescue_chunk(text, voice, path, rate, sem, part_title, first_error):
+    """Фрагмент не озвучився цілком: озвучуємо його малими шматками, а шматок, що й так не йде, замінюємо тишею.
+    Так одне «незручне» речення не зупиняє всю книгу. Якщо не вийшло жодного шматка, сервіс просто недоступний: помилка."""
+    pieces = split_small(text)
+    log_event(f"РЯТУЮ {Path(path).name}: ділю на {len(pieces)} шматків")
+    datas, ok, lost = [], 0, []
+    for k, piece in enumerate(pieces):
+        ppath = Path(f"{path}.r{k:03d}.mp3")
+        try:
+            await synth_chunk(piece, voice, ppath, rate, sem, tries=RESCUE_TRIES)
+            ok += 1
+        except RuntimeError:
+            ppath.write_bytes(SILENT_MP3)
+            lost.append(piece)
+            if not ok and len(lost) >= 2:   # перші два шматки поспіль не йдуть: це збій сервісу, а не текст; не марнуємо час
+                raise first_error
+        datas.append(strip_mp3_tags(ppath.read_bytes()))
+        try: ppath.unlink()
+        except OSError: pass
+    if not ok:
+        raise first_error
+    if len(SKIPPED_TEXT) + len(lost) > MAX_SKIPPED:
+        raise RuntimeError(f"забагато тексту не озвучилось (понад {MAX_SKIPPED} шматків), ймовірно збій сервісу; останній: «{lost[-1][:60]}»")
+    for piece in lost:
+        SKIPPED_TEXT.append((part_title, piece[:60].replace("\n", " ")))
+        STATS["skipped"] = STATS.get("skipped", 0) + 1
+        log_event(f"ПРОПУЩЕНО шматок у «{part_title}»: «{piece[:60]}»")
+    tmp = Path(f"{path}.rescue.part")
+    tmp.write_bytes(b"".join(datas))
+    await replace_with_retry(tmp, path)
 
 
 def mp3_duration(path):
@@ -615,6 +687,7 @@ async def run_synthesis(parts, workdir, gender, rate, concurrency, only=None):
         for ci, c in enumerate(p["chunks"]):
             path = workdir / chunk_name(pi, ci)
             c["path"] = path
+            c["part"] = p["title"]
             if only is not None and path.name not in only:
                 continue
             if not path.exists():
@@ -622,7 +695,7 @@ async def run_synthesis(parts, workdir, gender, rate, concurrency, only=None):
     total_chars = sum(len(c["text"]) for c, _ in jobs) or 1
     done = {"chars": 0, "n": 0}
     started = time.time()
-    STATS.update(active=0, retries=0, last_ok=None)
+    STATS.update(active=0, retries=0, last_ok=None, skipped=0)
     log_event(f"початок озвучки: {len(jobs)} фрагментів, {concurrency} потоків")
 
     def show_progress():
@@ -650,6 +723,7 @@ async def run_synthesis(parts, workdir, gender, rate, concurrency, only=None):
     voices |= {FALLBACK[v] for v in voices if v in FALLBACK}
     vsems = {v: asyncio.Semaphore(min(concurrency, VOICE_LIMIT.get(v, concurrency))) for v in voices}
     DEAD_VOICES.clear()
+    SKIPPED_TEXT.clear()
 
     async def one(c, path):
         voice = VOICES[gender][c["lang"]]
@@ -664,7 +738,8 @@ async def run_synthesis(parts, workdir, gender, rate, concurrency, only=None):
                     break
                 except RuntimeError as e:
                     if voice not in FALLBACK or "No audio was received" not in str(e):
-                        raise
+                        await rescue_chunk(c["text"], voice, path, rate, sem, c.get("part", ""), e)
+                        break
                     if voice not in DEAD_VOICES:
                         DEAD_VOICES.add(voice)
                         log_event(f"голос {voice} не віддає звук, далі читає {FALLBACK[voice]}")
@@ -767,8 +842,10 @@ def assemble(book, parts, epub_path, out_dir, workdir, book_id):
     }
     if texts:
         manifest["text"] = True
-    if book.get("skipped"):
-        manifest["skipped"] = book["skipped"]
+    skipped = list(book.get("skipped") or [])
+    skipped += [{"title": t[:80], "why": f"не озвучено: «{x}…»"} for t, x in SKIPPED_TEXT]
+    if skipped:
+        manifest["skipped"] = skipped
     if book.get("cover"):
         manifest["cover"] = "cover." + book["cover"][1]
     zip_path = out_dir / f"{epub_path.stem}.audiobook.zip"
