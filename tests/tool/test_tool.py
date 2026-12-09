@@ -334,7 +334,7 @@ class Convert(unittest.TestCase):
         with open(self.log, encoding="utf8") as f:
             calls = [line.split("\t")[0] for line in f]
         self.assertIn("ru-RU-SvetlanaNeural", calls, "решту книги читає запасний голос")
-        self.assertLessEqual(calls.count("ru-RU-DmitryNeural"), 2 * 6, "мертвий голос пробуємо лише для перших фрагментів, не для всієї книги")
+        self.assertLessEqual(calls.count("ru-RU-DmitryNeural"), 2 * 8, "мертвий голос пробуємо лише для перших фрагментів, не для всієї книги")
         self.assertIn("ru-RU-DmitryNeural", T.DEAD_VOICES)
 
     def test_voice_without_fallback_still_fails(self):

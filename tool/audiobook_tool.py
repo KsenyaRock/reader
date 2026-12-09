@@ -483,7 +483,7 @@ def disable_quick_edit():
 # ---------- озвучка ----------
 
 APP_VERSION = "0.8.4"
-SYNTH_TIMEOUT = 90  # с на одну спробу: якщо з'єднання зависло, перезапускаємо фрагмент
+SYNTH_TIMEOUT = 45  # с на одну спробу: якщо з'єднання зависло, перезапускаємо фрагмент (09.12.2026: Sonia «висне» по 30–60 с, повтор відповідає за секунду)
 EASY_JOBS = 6  # паралельних запитів у режимі exe за замовчуванням; змінюється в settings.json: "jobs": 10
 
 
@@ -517,7 +517,7 @@ def err_text(e):
     return f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
 
 
-async def synth_chunk(text, voice, path, rate, sem, tries=6):
+async def synth_chunk(text, voice, path, rate, sem, tries=8):
     import edge_tts
     last = None
     async with sem:
