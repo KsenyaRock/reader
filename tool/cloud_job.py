@@ -181,7 +181,7 @@ def main():
     except BaseException as e:  # noqa: BLE001  (SystemExit теж: текст причини показуємо в читалці)
         msg = str(e) if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
         job_update(nc, job, "failed", msg[:300])
-        keep_input = False
+        keep_input = True   # після збою EPUB лишається, книгу можна перезапустити (правило R2 видалить in/ через добу)
         if os.environ.get("GITHUB_ACTIONS") == "true":   # журнал публічний: причина (з назвою або уривком) лише в читалці
             print(f"Озвучка перервалась ({type(e).__name__}); подробиці в читалці")
             raise SystemExit(1) from None
