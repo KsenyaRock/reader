@@ -127,6 +127,31 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0}
 #textList{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
 #textList p{margin:0 0 .8em;padding:6px 8px;border-radius:10px;line-height:1.45;cursor:pointer}
 #textList p.cur{background:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
+#artBox{position:relative}
+#hostRow{display:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:16px}
+#player.host #hostRow{display:grid}
+#hostRow button{height:54px;border-radius:16px;background:var(--chip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:20px;line-height:1.1;min-width:0;overflow:hidden}
+#hostRow small{font-size:clamp(9px,2.6vw,10.5px);font-weight:600;color:var(--muted);letter-spacing:-.02em;white-space:nowrap}
+#hostRow b{font-size:17px}
+#player.host #art{width:min(342px,100%,max(150px,calc(100vh - 510px)));width:min(342px,100%,max(150px,calc(100dvh - 510px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));margin-top:16px}
+#player.host .ptitle{margin-top:18px}
+#player.host .tools{margin-top:18px}
+#markBar{display:none;position:absolute;left:0;right:0;bottom:8px;background:var(--card);border-radius:18px;padding:12px;box-shadow:var(--shadow);z-index:2}
+#markBar.open{display:block}
+#markBar .h{font-size:14px;font-weight:700}
+#markBar .q{font-size:13px;color:var(--muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#markBar .q:empty{display:none}
+.mbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mbtns button{padding:0 12px;height:38px;border-radius:19px;background:var(--chip);font-size:13px;font-weight:600}
+.mbtns button.on{background:var(--accent)}
+.mk{padding:12px 2px;border-bottom:1px solid var(--line)}
+.mk .top{cursor:pointer}
+.mk .h{font-size:14px;font-weight:600}
+.mk .h span{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.mk .q{font-size:14px;color:var(--muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mk.open .q{display:block}
+.mk .q:empty,.mk .nt:empty{display:none}
+.mk .nt{font-size:15px;margin-top:6px;white-space:pre-line}
 #toast{position:fixed;left:50%;bottom:calc(40px + var(--lift) + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--invert);color:var(--on-invert);padding:10px 16px;border-radius:20px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
 #toast.show{opacity:1}
 </style>
@@ -144,6 +169,7 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0}
   <div id="newBooks"></div>
   <div id="heroBox"></div>
   <div id="books"></div>
+  <div id="plans"></div>
   <p class="status" id="ver" style="text-align:center;margin-top:28px"></p>
 </section>
 
@@ -153,7 +179,9 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0}
     <div class="eyebrow">Зараз слухаєте</div>
     <button class="ib r" id="moreBtn" aria-label="Ще"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
   </div>
-  <div class="art" id="art"></div>
+  <div id="artBox"><div class="art" id="art"></div>
+    <div id="markBar"><div class="h"></div><div class="q"></div><div class="mbtns"></div></div>
+  </div>
   <div class="ptitle">
     <div style="min-width:0">
       <div class="t" id="pChapterTitle"></div>
@@ -173,6 +201,7 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0}
     <button id="fwd30" aria-label="Вперед 30 секунд"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.5 4v4.5H16"/></svg><small>30</small></button>
     <button id="nextCh" aria-label="Наступний розділ"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5.5v13a.8.8 0 0 0 1.25.66l9.15-6.5a.8.8 0 0 0 0-1.32L5.25 4.84A.8.8 0 0 0 4 5.5Z"/></svg></button>
   </div>
+  <div id="hostRow"></div>
   <div class="tools">
     <button id="speedBtn" aria-label="Швидкість">1×</button>
     <button id="sleepBtn" aria-label="Таймер сну"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><span id="sleepLbl"></span></button>
@@ -238,6 +267,15 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0}
   <div id="chapters"></div>
 </div></div>
 
+<div class="sheet" id="sheetMarks"><div class="bg"></div><div class="body">
+  <div class="grab"></div><h3 style="margin-bottom:2px">План випуску</h3>
+  <p class="status" id="marksInfo" style="margin:0 0 10px"></p>
+  <button class="pill wide main" id="marksShare">Поділитися планом</button>
+  <div class="chips" style="margin:0 0 6px"><button id="marksByCh">За розділами</button><button id="marksByType">За мітками</button><button id="marksCopy">Скопіювати</button></div>
+  <div id="marksList"></div>
+  <button class="danger" id="marksClear">Видалити всі мітки цієї книги</button>
+</div></div>
+
 <div class="sheet" id="sheetText"><div class="bg"></div><div class="body">
   <div class="grab"></div>
   <div id="textHead"><button id="textPrev" aria-label="Попередній розділ">‹</button><h3 id="textTitle"></h3><button id="textNext" aria-label="Наступний розділ">›</button><button id="textSmaller" aria-label="Менший шрифт">A−</button><button id="textBigger" aria-label="Більший шрифт">A+</button></div>
@@ -248,6 +286,7 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0}
   <div class="grab"></div><h3>Ще</h3>
   <input type="file" id="coverInput" accept="image/*" style="display:none">
   <button class="pill" id="coverBtn" style="display:block;width:100%;padding:14px;font-size:16px;color:var(--text);margin-bottom:6px">Обкладинка з фото</button>
+  <button class="pill" id="hostBtn" style="display:block;width:100%;padding:14px;font-size:16px;color:var(--text);margin-bottom:6px"></button>
   <button class="danger" id="delBtn">Видалити книгу з телефону</button>
   <p class="status" id="skipInfo" style="margin-top:14px"></p>
   <p class="status" id="ver2" style="margin-top:6px"></p>
@@ -265,7 +304,7 @@ h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0}
 
 <script>
 "use strict";
-const VERSION = "0.13.6";
+const VERSION = "0.14.0";
 const $ = id => document.getElementById(id);
 
 /* ---------- читання zip без завантаження в пам'ять ---------- */
@@ -433,6 +472,7 @@ function artEl(book, cls) {
 }
 
 async function renderLibrary() {
+  renderPlans();
   const books = (await getAllBooks()).sort((a, b) => (b.opened || 0) - (a.opened || 0));
   const box = $("books"), heroBox = $("heroBox");
   box.innerHTML = ""; heroBox.innerHTML = "";
@@ -935,6 +975,7 @@ async function openBook(id, autoplay) {
   if (!book) return;
   if (cur) leaveBook(true, false);
   cur = book; ready = false; curCh = -1;
+  marks = null; hideBar(); renderHost();
   showPlayer();
   $("pTitle").textContent = book.title;
   $("pAuthor").textContent = book.author;
@@ -946,6 +987,9 @@ async function openBook(id, autoplay) {
   setSpeed(speed);
   const blobs = await Promise.all(book.chapters.map(c => getBlob(`${book.id}/${c.file}`)));
   if (cur !== book) return;
+  const rec = await loadMarks(book);
+  if (cur !== book) return;
+  marks = rec; renderHost();
   if (blobs.some(b => !b)) { leaveBook(false); tell("Файли книги не знайдено. Додайте книгу ще раз."); return; }
   if (streamUrl) URL.revokeObjectURL(streamUrl);
   streamUrl = URL.createObjectURL(new Blob(blobs, { type: "audio/mpeg" }));
@@ -1192,7 +1236,7 @@ function leaveBook(save = true, render = true) {
   ready = false;
   audio.removeAttribute("src"); audio.load();
   if (streamUrl) { URL.revokeObjectURL(streamUrl); streamUrl = null; }
-  cur = null; curCh = -1;
+  cur = null; curCh = -1; marks = null; hideBar();
   $("player").style.display = "none";
   $("library").style.display = "block";
   updateMini();
@@ -1248,7 +1292,7 @@ $("coverInput").onchange = async ev => {
   } catch (e) { log("обкладинка: " + errText(e)); toast("Не вдалося: " + errText(e)); }
 };
 $("delBtn").onclick = async () => {
-  if (!cur || !await ask(`Видалити «${cur.title}» з телефону?\nЯкщо вона є в «Готові в хмарі», її можна буде додати знову.`, { ok: "Видалити", danger: true }) || !cur) return;
+  if (!cur || !await ask(`Видалити «${cur.title}» з телефону?\nЯкщо вона є в «Готові в хмарі», її можна буде додати знову.${marks && marks.items.length ? "\nМітки й план випуску залишаться." : ""}`, { ok: "Видалити", danger: true }) || !cur) return;
   const book = cur;
   leaveBook(false, false);
   for (const c of book.chapters) await delBlob(`${book.id}/${c.file}`);
@@ -1526,6 +1570,215 @@ $("themeBtn").onclick = () => {
   try { localStorage.setItem("theme", themeMode); } catch (e) {}
   applyTheme(themeMode); toast(THEME_NAMES[themeMode]); log("тема: " + themeMode);
 };
+
+/* ---------- режим ведучої: мітки під час слухання і план випуску ----------
+   Мітки однієї книги = один запис у сховищі blobs з ключем «marks/<id книги>» (окремо від книги, тому переживають її видалення;
+   версію IndexedDB не змінюємо, щоб можна було повернутись на стару версію читалки).
+   Мітка: { id, k: тип, ch: розділ, t: секунди від початку розділу, p: номер абзацу або -1, q: текст абзацу, note, at } */
+const MARKS = [["quote", "💬", "Цитата"], ["talk", "🗣️", "Обговорити"], ["argue", "🔥", "Сперечаюсь"], ["fun", "😂", "Смішне"]];
+const markType = k => MARKS.find(m => m[0] === k) || MARKS[1];
+const hostOn = () => store.get("hostMode") === "1";
+const marksKey = id => "marks/" + id;
+let marks = null;      // мітки відкритої книги; null = ще не прочитано (тоді нічого не записуємо, щоб не стерти старі)
+let mview = null;      // мітки, показані в панелі (може бути книга, якої вже немає на телефоні)
+let mopen = null;      // розгорнута мітка в панелі
+let barTimer = null;
+
+async function loadMarks(book) {
+  try {
+    const r = await getBlob(marksKey(book.id));
+    const rec = r && Array.isArray(r.items) ? r : { book: book.id, items: [] };
+    rec.title = book.title; rec.author = book.author || ""; rec.chapters = book.chapters.map(c => c.title);
+    return rec;
+  } catch (e) { log("мітки не прочитано: " + errText(e)); return null; }
+}
+async function saveMarks(rec) {
+  try { if (rec.items.length) await putBlob(marksKey(rec.book), rec); else await delBlob(marksKey(rec.book));
+    if ($("player").style.display !== "block") renderPlans();
+    return true; }
+  catch (e) { log("мітки не збережено: " + errText(e)); toast("Не вдалося зберегти мітку"); return false; }
+}
+function renderHost() {
+  const on = hostOn(), row = $("hostRow");
+  $("player").classList.toggle("host", on);
+  $("hostBtn").textContent = "🎙 Режим ведучої: " + (on ? "увімкнено" : "вимкнено");
+  if (!on) { hideBar(); return; }
+  if (!row.children.length) {
+    for (const [k, e, name] of MARKS) {
+      const b = document.createElement("button");
+      b.dataset.k = k; b.append(e); b.setAttribute("aria-label", "Мітка: " + name);
+      const s = document.createElement("small"); s.textContent = name; b.appendChild(s);
+      b.onclick = () => addMark(k);
+      row.appendChild(b);
+    }
+    const b = document.createElement("button");
+    b.id = "marksBtn"; b.innerHTML = "<b></b><small>План</small>";
+    b.onclick = () => { if (marks) openMarks(marks); };
+    row.appendChild(b);
+  }
+  $("marksBtn").firstChild.textContent = marks ? marks.items.length : "…";
+  $("marksBtn").setAttribute("aria-label", "План випуску, міток: " + (marks ? marks.items.length : 0));
+}
+$("hostBtn").onclick = () => {
+  const on = !hostOn();
+  store.set("hostMode", on ? "1" : ""); log("режим ведучої: " + (on ? "так" : "ні"));
+  renderHost(); closeSheets(); toast(on ? "Режим ведучої увімкнено" : "Режим ведучої вимкнено");
+};
+
+const listenPos = () => soft ? soft.t0 : (audio.currentTime || 0);
+function setPara(m, ch, p) {   // прив'язати мітку до абзацу p розділу ch
+  const a = chapterText(ch)[p];
+  m.ch = ch; m.p = p; m.t = a[0]; m.q = a[1];
+}
+function addMark(k) {
+  if (!cur || !ready || !marks) { toast("Зачекайте, книга ще відкривається"); return; }
+  const T = Math.max(0, listenPos() - 2 * speed);   // на дотик іде ≈2 с, за цей час міг початись новий абзац
+  const last = marks.items[marks.items.length - 1];
+  if (last && last.k === k && Date.now() - last.at < 700) return;   // випадковий подвійний дотик
+  const ch = chapterAt(T), rel = Math.max(0, T - offs[ch]), list = chapterText(ch);
+  const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k, ch, t: rel, p: -1, q: "", note: "", at: Date.now() };
+  if (list.length) { let p = 0; for (let i = list.length - 1; i > 0; i--) if (list[i][0] <= rel + 0.05) { p = i; break; } setPara(m, ch, p); }
+  marks.items.push(m);
+  saveMarks(marks); renderHost(); showBar(m);
+}
+function canPrev(rec, m) { return !!cur && marks === rec && m.p >= 0 && (m.p > 0 || (m.ch > 0 && chapterText(m.ch - 1).length > 0)); }
+function canNext(rec, m) { return !!cur && marks === rec && m.p >= 0 && (m.p + 1 < chapterText(m.ch).length || (m.ch + 1 < cur.chapters.length && chapterText(m.ch + 1).length > 0)); }
+function shiftMark(m, d) {
+  let ch = m.ch, p = m.p + d;
+  if (p < 0) { ch--; p = chapterText(ch).length - 1; } else if (p >= chapterText(ch).length) { ch++; p = 0; }
+  setPara(m, ch, p); saveMarks(marks);
+}
+async function editNote(rec, m) {
+  const p = ask("Нотатка до мітки", { input: m.note || "", ok: "Зберегти" });
+  $("dlgInput").focus();   // одразу в обробнику дотику, інакше iOS не покаже клавіатуру
+  const v = await p;
+  if (v === null || !rec.items.includes(m)) return false;
+  m.note = v.trim();
+  if (await saveMarks(rec)) toast("Нотатку збережено");
+  return true;
+}
+function removeMark(rec, m) { rec.items = rec.items.filter(x => x !== m); saveMarks(rec); renderHost(); }
+function btn(text, fn, label) { const b = document.createElement("button"); b.textContent = text; b.onclick = fn; if (label) b.setAttribute("aria-label", label); return b; }
+
+function hideBar() { clearTimeout(barTimer); $("markBar").classList.remove("open"); }
+function bar(head, text, buttons, ms) {
+  const el = $("markBar");
+  el.querySelector(".h").textContent = head; el.querySelector(".q").textContent = text || "";
+  el.querySelector(".mbtns").replaceChildren(...buttons);
+  el.classList.add("open");
+  clearTimeout(barTimer); if (ms) barTimer = setTimeout(hideBar, ms);
+}
+function showBar(m) {
+  const rec = marks, [, e, name] = markType(m.k), bs = [];
+  if (canPrev(rec, m)) bs.push(btn("‹ Раніше", () => { shiftMark(m, -1); showBar(m); }, "На попередній абзац"));
+  bs.push(btn(m.note ? "Змінити нотатку" : "Нотатка", async () => { clearTimeout(barTimer); await editNote(rec, m); if (marks === rec) hideBar(); }));
+  bs.push(btn("Скасувати", () => { removeMark(rec, m); hideBar(); toast("Мітку скасовано"); }));
+  bar(`${e} ${name} · ${fmt(m.t)}`, m.q, bs, 9000);
+}
+
+/* --- панель «План випуску» --- */
+const markOrder = (a, b) => a.ch - b.ch || a.t - b.t || a.at - b.at;
+const byType = () => store.get("marksView") === "type";
+function markGroups(rec) {   // [[заголовок, мітки]]: за розділами або за типами
+  const all = [...rec.items].sort(markOrder);
+  if (byType()) return MARKS.map(([k, e, n]) => [`${e} ${n}`, all.filter(m => markType(m.k)[0] === k)]).filter(g => g[1].length);
+  const out = [];
+  for (const m of all) { const l = out[out.length - 1]; if (l && l[2] === m.ch) l[1].push(m); else out.push([rec.chapters[m.ch] || `Розділ ${m.ch + 1}`, [m], m.ch]); }
+  return out;
+}
+const marksWord = n => { const a = n % 10, b = n % 100; return n + (a === 1 && b !== 11 ? " мітка" : a >= 2 && a <= 4 && (b < 12 || b > 14) ? " мітки" : " міток"); };
+function clip(t, n) { t = (t || "").trim(); if (t.length <= n) return t; const c = t.slice(0, n); return c.slice(0, Math.max(n * 0.6, c.lastIndexOf(" "))).trimEnd() + "…"; }
+function planText(rec) {
+  const L = [`🎙 План випуску: «${rec.title}»${rec.author ? ", " + rec.author : ""}`, marksWord(rec.items.length)];
+  for (const [head, items] of markGroups(rec)) {
+    L.push("", "— " + head + " —");
+    for (const m of items) {
+      const [, e, n] = markType(m.k), where = byType() ? `${rec.chapters[m.ch] || "Розділ " + (m.ch + 1)}, ${fmt(m.t)}` : `${e} ${n} · ${fmt(m.t)}`;
+      L.push("", where);
+      if (m.note) L.push("✏️ " + m.note);
+      if (m.q) L.push("«" + clip(m.q, m.k === "quote" ? 600 : 160) + "»");   // цитату даємо майже повністю, решті досить нагадування
+    }
+  }
+  return L.join("\n");
+}
+function openMarks(rec) { mview = rec; mopen = null; hideBar(); openSheet("sheetMarks"); $("sheetMarks").querySelector(".body").scrollTop = 0; renderMarks(); }
+function renderMarks() {
+  const rec = mview, box = $("marksList"), n = rec.items.length;
+  $("marksInfo").textContent = `${rec.title} · ${marksWord(n)}`;
+  $("marksByCh").classList.toggle("on", !byType()); $("marksByType").classList.toggle("on", byType());
+  for (const id of ["marksShare", "marksCopy", "marksClear"]) $(id).style.display = n ? "" : "none";
+  box.replaceChildren();
+  if (!n) { const p = document.createElement("p"); p.className = "status"; p.textContent = "Міток ще немає. Слухайте книгу й торкайтесь 💬 🗣️ 🔥 😂 під плеєром."; box.appendChild(p); return; }
+  for (const [head, items] of markGroups(rec)) {
+    const h = document.createElement("div"); h.className = "vh"; h.textContent = head; box.appendChild(h);
+    for (const m of items) box.appendChild(markEl(rec, m));
+  }
+}
+function markEl(rec, m) {
+  const el = document.createElement("div"), [, e, name] = markType(m.k);
+  el.className = "mk" + (mopen === m ? " open" : "");
+  el.innerHTML = '<div class="top"><div class="h"><span></span></div><div class="nt"></div><div class="q"></div></div>';
+  el.querySelector(".h").prepend(`${e} ${name} `);
+  el.querySelector(".h span").textContent = "· " + (byType() ? (rec.chapters[m.ch] || "") + " · " : "") + fmt(m.t);
+  el.querySelector(".nt").textContent = m.note ? "✏️ " + m.note : "";
+  el.querySelector(".q").textContent = m.q;
+  el.querySelector(".top").onclick = () => { mopen = mopen === m ? null : m; renderMarks(); };
+  if (mopen !== m) return el;
+  const a = document.createElement("div"), b = document.createElement("div"); a.className = b.className = "mbtns";
+  a.append(btn("▶︎ Слухати", () => playMark(rec, m)), btn(m.note ? "Змінити нотатку" : "Нотатка", async () => { if (await editNote(rec, m) && mview === rec) renderMarks(); }));
+  if (canPrev(rec, m)) a.append(btn("‹ Абзац", () => { shiftMark(m, -1); renderMarks(); }, "На попередній абзац"));
+  if (canNext(rec, m)) a.append(btn("Абзац ›", () => { shiftMark(m, 1); renderMarks(); }, "На наступний абзац"));
+  for (const [k, em, nm] of MARKS) { const t = btn(em, () => { m.k = k; saveMarks(rec); renderMarks(); }, "Змінити на: " + nm); if (m.k === k) t.className = "on"; b.append(t); }
+  b.append(btn("Видалити", () => { removeMark(rec, m); mopen = null; renderMarks(); }));
+  el.append(a, b);
+  return el;
+}
+async function playMark(rec, m) {
+  if (!cur || cur.id !== rec.book) {
+    if (!audio.getAttribute("src")) { try { audio.src = SILENT; audio.play().catch(() => {}); } catch (e) {} }   // «відмикаємо» звук, поки триває дотик (iOS)
+    if (!await getBook(rec.book)) { toast("Цієї книги вже немає на телефоні"); return; }
+    closeSheets();
+    await openBook(rec.book, true);
+    if (!cur || cur.id !== rec.book || !ready) return;
+  } else { closeSheets(); showPlayer(); }
+  const back = audio.currentTime || 0;
+  seekTo(offs[m.ch] + m.t, true);
+  if (Math.abs(back - offs[m.ch] - m.t) > 60) bar("Слухаєте з мітки", "", [btn("↩︎ Назад на " + fmt(back), () => { seekTo(back, true); hideBar(); }), btn("Лишитись тут", hideBar)]);
+}
+$("marksByCh").onclick = () => { store.set("marksView", "ch"); renderMarks(); };
+$("marksByType").onclick = () => { store.set("marksView", "type"); renderMarks(); };
+async function copyPlan() {
+  try { await navigator.clipboard.writeText(planText(mview)); toast("План скопійовано"); }
+  catch (e) { log("план не скопійовано: " + errText(e)); toast("Не вдалося скопіювати"); }
+}
+$("marksCopy").onclick = copyPlan;
+$("marksShare").onclick = async () => {
+  if (!navigator.share) return copyPlan();
+  try { await navigator.share({ text: planText(mview) }); }
+  catch (e) { if (e && e.name !== "AbortError") { log("поділитися: " + errText(e)); toast("Не вдалося. Спробуйте «Скопіювати»"); } }
+};
+$("marksClear").onclick = async () => {
+  const rec = mview;
+  if (!await ask(`Видалити всі мітки книги «${rec.title}» (${rec.items.length})?\nПовернути їх не можна.`, { ok: "Видалити", danger: true })) return;
+  rec.items = []; await saveMarks(rec); renderHost(); closeSheets();
+};
+async function renderPlans() {   // у бібліотеці: плани всіх книг, навіть уже видалених з телефону
+  let list = [];
+  try { list = await tx("blobs", "readonly", s => s.getAll(IDBKeyRange.bound("marks/", "marks/\uffff"))); } catch (e) { log("плани не прочитано: " + errText(e)); }
+  const box = $("plans"); box.replaceChildren();
+  list = (list || []).filter(r => r && r.items && r.items.length);
+  if (!list.length) return;
+  const last = r => Math.max(...r.items.map(m => m.at || 0));
+  const h = document.createElement("div"); h.className = "label"; h.textContent = "Плани випусків"; box.appendChild(h);
+  for (const r of list.sort((a, b) => last(b) - last(a))) {
+    const row = document.createElement("div"); row.className = "vrow"; row.style.cursor = "pointer";
+    row.innerHTML = '<div class="n"><b></b><small></small></div><span class="pill">Відкрити</span>';
+    row.querySelector("b").textContent = "🎙 " + r.title; row.querySelector("small").textContent = marksWord(r.items.length);
+    row.onclick = () => openMarks(marks && marks.book === r.book ? marks : r);
+    box.appendChild(row);
+  }
+}
+renderHost();
 
 /* ---------- запуск ---------- */
 document.addEventListener("visibilitychange", () => { log(document.hidden ? "екран/вкладка сховані" : "екран/вкладка видимі"); if (document.hidden) saveProgress(true); else { if (soft) softPauseEnd(false, "екран увімкнено"); checkCloudBooks(false); } });
